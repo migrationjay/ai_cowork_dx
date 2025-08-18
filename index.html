@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>생성형 AI 협업 관점 진단</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; color: #333; }
+        .container { max-width: 800px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; color: white; margin-bottom: 40px; }
+        .header h1 { font-size: 2.5em; margin-bottom: 10px; font-weight: 700; }
+        .header p { font-size: 1.2em; opacity: 0.9; }
+        .card { background: white; border-radius: 20px; padding: 30px; margin-bottom: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
+        .question-card { margin-bottom: 25px; border-left: 4px solid #667eea; padding-left: 20px; }
+        .question-number { color: #667eea; font-weight: bold; font-size: 1.1em; margin-bottom: 10px; }
+        .options { display: grid; gap: 15px; margin-top: 15px; }
+        .option { padding: 15px 20px; border: 2px solid #e1e5e9; border-radius: 12px; cursor: pointer; transition: all 0.3s ease; position: relative; }
+        .option:hover { border-color: #667eea; background: #f8f9ff; }
+        .option.selected { border-color: #667eea; background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        .option input[type="radio"] { display: none; }
+        .btn-container { text-align: center; margin-top: 30px; }
+        .btn-primary { background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 15px 40px; border: none; border-radius: 30px; font-size: 1.1em; font-weight: 600; cursor: pointer; transition: transform 0.3s ease; }
+        .btn-primary:hover { transform: translateY(-2px); }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .result-card { display: none; text-align: center; }
+        .score-display { font-size: 4em; font-weight: bold; color: #667eea; margin: 20px 0; }
+        .result-title { font-size: 1.8em; font-weight: bold; margin-bottom: 20px; color: #333; }
+        .result-description { font-size: 1.1em; line-height: 1.6; color: #666; margin-bottom: 30px; }
+        .progress-bar { width: 100%; height: 8px; background: #e1e5e9; border-radius: 4px; margin-bottom: 20px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); border-radius: 4px; width: 0%; transition: width 0.3s ease; }
+        .dashboard { display: none; }
+        .dashboard.active { display: block; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: white; padding: 20px; border-radius: 15px; text-align: center; box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .stat-number { font-size: 2.5em; font-weight: bold; color: #667eea; }
+        .stat-label { color: #666; margin-top: 10px; }
+        .nav-tabs { display: flex; justify-content: center; margin-bottom: 30px; background: white; border-radius: 15px; padding: 5px; }
+        .nav-tab { padding: 15px 30px; background: none; border: none; border-radius: 10px; cursor: pointer; font-weight: 600; transition: all 0.3s ease; }
+        .nav-tab.active { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        @media (max-width: 768px) {
+            .container { padding: 10px; }
+            .header h1 { font-size: 2em; }
+            .card { padding: 20px; }
+            .nav-tabs { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>생성형 AI 협업 관점 진단</h1>
+            <p>당신은 AI를 도구로 보시나요, 아니면 동료로 보시나요?</p>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="showSection('assessment')">진단하기</button>
+            <button class="nav-tab" onclick="showSection('dashboard')">대시보드</button>
+        </div>
+
+        <!-- Assessment Section -->
+        <div id="assessment-section">
+            <div class="card">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress"></div>
+                </div>
+                
+                <!-- Hidden Netlify Form -->
+                <form name="ai-assessment" method="POST" data-netlify="true" style="display: none;">
+                    <input type="hidden" name="form-name" value="ai-assessment">
+                    <input type="hidden" name="timestamp" id="hidden-timestamp">
+                    <input type="hidden" name="q1" id="hidden-q1">
+                    <input type="hidden" name="q2" id="hidden-q2">
+                    <input type="hidden" name="q3" id="hidden-q3">
+                    <input type="hidden" name="q4" id="hidden-q4">
+                    <input type="hidden" name="q5" id="hidden-q5">
+                    <input type="hidden" name="q6" id="hidden-q6">
+                    <input type="hidden" name="q7" id="hidden-q7">
+                    <input type="hidden" name="partnerScore" id="hidden-partnerScore">
+                    <input type="hidden" name="totalScore" id="hidden-totalScore">
+                </form>
+
+                <!-- Visible Form -->
+                <div id="visible-form">
+                    <div class="question-card">
+                        <div class="question-number">문항 1</div>
+                        <p>나는 AI를 사용할 때, 보통 한 번 묻고 끝낸다.</p>
+                        <div class="options">
+                            <label class="option" onclick="selectOption(this, 'q1', 'tool')">
+                                <input type="radio" name="q1" value="tool">
+                                <span>한 번 묻고 답만 확인한다</span>
+                            </label>
+                            <label class="option" onclick="selectOption(this, 'q1', 'partner')">
+                                <input type="radio" name="q1" value="partner">
+                                <span>추가로 묻고 대화를 이어간다</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="question-card">
+                        <div class="question-number">문항 2</div>
+                        <p>첫 답변이 마음에 들지 않으면 스스로 고치거나 그만둔다.</p>
+                        <div class="options">
+                            <label class="option" onclick="selectOption(this, 'q2', 'tool')">
+                                <input type="radio" name="q2" value="tool">
+                                <span>혼자 고치거나 포기한다</span>
+                            </label>
+                            <label class="option" onclick="selectOption(this, 'q2', 'partner')">
+                                <input type="radio" name="q2" value="partner">
+                                <span>AI와 같이 개선한다</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="question-card">
+                        <div class="question-number">문항 3</div>
+                        <p>내 상황과 맥락을 AI에게 자세히 설명하는 편은 아니다.</p>
+                        <div class="options">
+                            <label class="option" onclick="selectOption(this, 'q3', 'tool')">
+                                <input type="radio" name="q3" value="tool">
+                                <span>맥락 설명을 거의 하지 않는다</span>
+                            </label>
+                            <label class="option" onclick="selectOption(this, 'q3', 'partner')">
+                                <input type="radio" name="q3" value="partner">
+                                <span>필요한 맥락을 충분히 제공한다</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="question-card">
+                        <div class="question-number">문항 4</div>
+                        <p>AI가 내 생각을 확장시키는 질문을 던지게 한 경험이 드물다.</p>
+                        <div class="options">
+                            <label class="option" onclick="selectOption(this, 'q4', 'tool')">
+                                <input type="radio" name="q4" value="tool">
+                                <span>새로운 질문이 잘 생기지 않는다</span>
+                            </label>
+                            <label class="option" onclick="selectOption(this, 'q4', 'partner')">
+                                <input type="radio" name="q4" value="partner">
+                                <span>새 관점과 질문을 자주 얻는다</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="question-card">
+                        <div class="question-number">문항 5</div>
+                        <p>AI는 정확히 써야 하고, 실수는 불편하다고 느낀다.</p>
+                        <div class="options">
+                            <label class="option" onclick="selectOption(this, 'q5', 'tool')">
+                                <input type="radio" name="q5" value="tool">
+                                <span>실수를 불편하게 느낀다</span>
+                            </label>
+                            <label class="option" onclick="selectOption(this, 'q5', 'partner')">
+                                <input type="radio" name="q5" value="partner">
+                                <span>시행착오를 과정으로 본다</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="question-card">
+                        <div class="question-number">문항 6</div>
+                        <p>AI와 대화하면서 상호작용이나 감정을 느낀 적이 거의 없다.</p>
+                        <div class="options">
+                            <label class="option" onclick="selectOption(this, 'q6', 'tool')">
+                                <input type="radio" name="q6" value="tool">
+                                <span>상호작용을 거의 느끼지 못한다</span>
+                            </label>
+                            <label class="option" onclick="selectOption(this, 'q6', 'partner')">
+                                <input type="radio" name="q6" value="partner">
+                                <span>어느 정도 상호작용을 느낀다</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="question-card">
+                        <div class="question-number">문항 7</div>
+                        <p>‘AI와 협업한다’는 표현이 아직은 어색하다.</p>
+                        <div class="options">
+                            <label class="option" onclick="selectOption(this, 'q7', 'tool')">
+                                <input type="radio" name="q7" value="tool">
+                                <span>협업이라는 말이 낯설다</span>
+                            </label>
+                            <label class="option" onclick="selectOption(this, 'q7', 'partner')">
+                                <input type="radio" name="q7" value="partner">
+                                <span>협업이라는 말이 자연스럽다</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="btn-container" id="submit-container">
+                    <button type="button" class="btn-primary" onclick="submitAssessment()" disabled id="submit-btn">
+                        결과 보기 (0/7)
+                    </button>
+                </div>
+            </div>
+
+            <div class="card result-card" id="result-section">
+                <div class="score-display" id="score">0%</div>
+                <div class="result-title" id="result-title"></div>
+                <div class="result-description" id="result-description"></div>
+                <div class="btn-container">
+                    <button type="button" class="btn-primary" onclick="resetAssessment()">
+                        다시 진단하기
+                    </button>
+                    <button type="button" class="btn-primary" onclick="showSection('dashboard')" style="margin-left: 10px;">
+                        대시보드 보기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Section -->
+        <div id="dashboard-section" class="dashboard">
+            <div class="card">
+                <h2 style="text-align: center; margin-bottom: 30px; color: #333;">진단 결과 대시보드</h2>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-number" id="total-responses">0</div>
+                        <div class="stat-label">총 응답자 수</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="partner-percentage">0%</div>
+                        <div class="stat-label">협업적 관점</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="tool-percentage">0%</div>
+                        <div class="stat-label">도구적 관점</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="avg-score">0%</div>
+                        <div class="stat-label">평균 점수</div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 30px;">
+                    <h3 style="color: #333; margin-bottom: 20px;">문항별 응답 현황</h3>
+                    <div id="question-stats"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 로컬 데이터 저장소.
+        var responses = JSON.parse(localStorage.getItem('assessmentResponses') || '[]');
+
+        // Netlify 폼 비동기 전송 유틸.
+        function postToNetlify(formEl) {
+            const data = new FormData(formEl);
+            const payload = new URLSearchParams(Array.from(data.entries())).toString();
+            return fetch("/", {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: payload
+            });
+        }
+        
+        // 선택 처리 함수.
+        function selectOption(optionElement, questionName, value) {
+            var allOptions = document.querySelectorAll('input[name="' + questionName + '"]');
+            for (var i = 0; i < allOptions.length; i++) {
+                var input = allOptions[i];
+                var parent = input.parentNode;
+                if (parent && parent.className) {
+                    parent.className = parent.className.replace('selected', '').replace(/\s+/g, ' ').trim();
+                }
+            }
+            if (optionElement && optionElement.className) {
+                if (optionElement.className.indexOf('selected') === -1) {
+                    optionElement.className += ' selected';
+                }
+            }
+            var radioInput = optionElement.querySelector('input[type="radio"]');
+            if (radioInput) { radioInput.checked = true; }
+            updateProgress();
+        }
+        
+        // 진행률 업데이트.
+        function updateProgress() {
+            const questions = document.querySelectorAll('input[type="radio"]:checked');
+            const answeredQuestions = questions.length;
+            const progress = (answeredQuestions / 7) * 100;
+            document.getElementById('progress').style.width = progress + '%';
+            const submitBtn = document.getElementById('submit-btn');
+            if (answeredQuestions === 7) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '결과 보기';
+            } else {
+                submitBtn.disabled = true;
+                submitBtn.textContent = '결과 보기 (' + answeredQuestions + '/7)';
+            }
+        }
+
+        // 옵션 선택 시 스타일 업데이트.
+        document.addEventListener('change', function(e) {
+            if (e.target.type === 'radio') {
+                const name = e.target.name;
+                document.querySelectorAll('input[name="' + name + '"]').forEach(function(input) {
+                    input.closest('.option').classList.remove('selected');
+                });
+                e.target.closest('.option').classList.add('selected');
+                updateProgress();
+            }
+        });
+
+        // 진단 제출.
+        function submitAssessment() {
+            const answers = {};
+            let partnerScore = 0;
+            for (let i = 1; i <= 7; i++) {
+                const selected = document.querySelector('input[name="q' + i + '"]:checked');
+                if (selected) {
+                    answers['q' + i] = selected.value;
+                    if (selected.value === 'partner') { partnerScore++; }
+                }
+            }
+            const totalScore = Math.round((partnerScore / 7) * 100);
+
+            // 숨겨진 폼에 데이터 설정.
+            document.getElementById('hidden-timestamp').value = new Date().toISOString();
+            document.getElementById('hidden-q1').value = answers.q1 || '';
+            document.getElementById('hidden-q2').value = answers.q2 || '';
+            document.getElementById('hidden-q3').value = answers.q3 || '';
+            document.getElementById('hidden-q4').value = answers.q4 || '';
+            document.getElementById('hidden-q5').value = answers.q5 || '';
+            document.getElementById('hidden-q6').value = answers.q6 || '';
+            document.getElementById('hidden-q7').value = answers.q7 || '';
+            document.getElementById('hidden-partnerScore').value = partnerScore;
+            document.getElementById('hidden-totalScore').value = totalScore;
+
+            // Netlify Forms로 비동기 제출(페이지 리로드 방지).
+            const hiddenForm = document.querySelector('form[name="ai-assessment"]');
+            postToNetlify(hiddenForm).catch(function(err){ console.error('Netlify 제출 오류:', err); });
+
+            // 로컬 백업.
+            const result = { timestamp: new Date().toISOString(), answers: answers, partnerScore: partnerScore, totalScore: totalScore };
+            responses.push(result);
+            localStorage.setItem('assessmentResponses', JSON.stringify(responses));
+
+            // 결과 표시.
+            showResult(totalScore);
+        }
+
+        // 결과 표시.
+        function showResult(score) {
+            document.getElementById('visible-form').style.display = 'none';
+            var submitContainer = document.getElementById('submit-container');
+            if (submitContainer) submitContainer.style.display = 'none';
+            document.getElementById('result-section').style.display = 'block';
+            document.getElementById('score').textContent = score + '%';
+
+            let title, description;
+            if (score >= 80) {
+                title = '🤝 AI 협업 마스터';
+                description = '축하합니다! 당신은 AI를 진정한 협업 파트너로 인식하고 있습니다. AI와의 대화를 통해 창의적이고 혁신적인 결과를 만들어낼 수 있는 역량을 갖추고 있어요.';
+            } else if (score >= 60) {
+                title = '🌱 협업 성장형';
+                description = '좋은 시작입니다! AI를 어느 정도 협업 파트너로 인식하고 있지만, 아직 더 발전시킬 여지가 있어요. AI와의 상호작용을 늘리고 반복적인 대화를 통해 결과를 개선해보세요.';
+            } else if (score >= 40) {
+                title = '🔧 도구 활용형';
+                description = 'AI를 주로 도구로 활용하고 계시네요. AI에게 더 많은 맥락을 제공하고, 첫 번째 답변에 만족하지 말고 추가 질문을 해보세요.';
+            } else {
+                title = '⚙️ 전통적 도구 사용자';
+                description = '현재는 AI를 전통적인 도구처럼 사용하고 있어요. AI와 더 많이 대화하고, 상황을 설명하며, 반복적으로 상호작용해보세요.';
+            }
+            document.getElementById('result-title').textContent = title;
+            document.getElementById('result-description').textContent = description;
+        }
+
+        // 진단 리셋.
+        function resetAssessment() {
+            var radioInputs = document.querySelectorAll('input[type="radio"]');
+            var selectedOptions = document.querySelectorAll('.option');
+            var visibleForm = document.getElementById('visible-form');
+            var resultSection = document.getElementById('result-section');
+            var progress = document.getElementById('progress');
+            var progressBar = document.querySelector('.progress-bar');
+            var submitBtn = document.getElementById('submit-btn');
+
+            for (var i = 0; i < radioInputs.length; i++) { radioInputs[i].checked = false; }
+            for (var j = 0; j < selectedOptions.length; j++) {
+                var option = selectedOptions[j];
+                if (option && option.className) {
+                    option.className = option.className.replace('selected', '').replace(/\s+/g, ' ').trim();
+                }
+            }
+            if (visibleForm) visibleForm.style.display = 'block';
+            if (resultSection) resultSection.style.display = 'none';
+            if (progressBar) progressBar.style.display = 'block';
+            if (progress) progress.style.width = '0%';
+            if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '결과 보기 (0/7)'; }
+        }
+
+        // 섹션 전환.
+        function showSection(section) {
+            var navTabs = document.querySelectorAll('.nav-tab');
+            for (var i = 0; i < navTabs.length; i++) {
+                var tab = navTabs[i];
+                if (tab && tab.className) {
+                    tab.className = tab.className.replace('active', '').replace(/\s+/g, ' ').trim();
+                }
+            }
+            for (var j = 0; j < navTabs.length; j++) {
+                var tab = navTabs[j];
+                if (tab && tab.textContent) {
+                    if ((section === 'assessment' && tab.textContent.indexOf('진단하기') !== -1) ||
+                        (section === 'dashboard' && tab.textContent.indexOf('대시보드') !== -1)) {
+                        if (tab.className.indexOf('active') === -1) { tab.className += ' active'; }
+                        break;
+                    }
+                }
+            }
+            var assessmentSection = document.getElementById('assessment-section');
+            var dashboardSection = document.getElementById('dashboard-section');
+            if (section === 'assessment') {
+                if (assessmentSection) assessmentSection.style.display = 'block';
+                if (dashboardSection) dashboardSection.style.display = 'none';
+            } else {
+                if (assessmentSection) assessmentSection.style.display = 'none';
+                if (dashboardSection) dashboardSection.style.display = 'block';
+                updateDashboard();
+            }
+        }
+
+        // 대시보드 업데이트.
+        function updateDashboard() {
+            const totalResponses = responses.length;
+            if (totalResponses === 0) {
+                document.getElementById('total-responses').textContent = '0';
+                document.getElementById('partner-percentage').textContent = '0%';
+                document.getElementById('tool-percentage').textContent = '0%';
+                document.getElementById('avg-score').textContent = '0%';
+                document.getElementById('question-stats').innerHTML = '<p style="text-align: center; color: #666;">아직 진단 데이터가 없습니다.</p>';
+                return;
+            }
+            const partnerCount = responses.filter(function(r) { return r.totalScore >= 50; }).length;
+            const partnerPercentage = Math.round((partnerCount / totalResponses) * 100);
+            const avgScore = Math.round(responses.reduce(function(sum, r) { return sum + r.totalScore; }, 0) / totalResponses);
+            document.getElementById('total-responses').textContent = totalResponses;
+            document.getElementById('partner-percentage').textContent = partnerPercentage + '%';
+            document.getElementById('tool-percentage').textContent = (100 - partnerPercentage) + '%';
+            document.getElementById('avg-score').textContent = avgScore + '%';
+
+            const questionStats = {};
+            for (let i = 1; i <= 7; i++) { questionStats['q' + i] = { tool: 0, partner: 0 }; }
+            responses.forEach(function(response) {
+                Object.keys(response.answers).forEach(function(question) {
+                    const answer = response.answers[question];
+                    if (questionStats[question] && (answer === 'tool' || answer === 'partner')) {
+                        questionStats[question][answer]++;
+                    }
+                });
+            });
+
+            const questionStatsContainer = document.getElementById('question-stats');
+            questionStatsContainer.innerHTML = '';
+            Object.keys(questionStats).forEach(function(question, index) {
+                const stats = questionStats[question];
+                const total = stats.tool + stats.partner;
+                const partnerPercent = total > 0 ? Math.round((stats.partner / total) * 100) : 0;
+                const questionDiv = document.createElement('div');
+                questionDiv.style.cssText = 'margin-bottom: 20px; padding: 15px; background: #f8f9ff; border-radius: 10px;';
+                questionDiv.innerHTML = '<h4 style="margin-bottom: 10px; color: #333;">문항 ' + (index + 1) + '</h4>' +
+                    '<div style="display: flex; align-items: center; gap: 15px;">' +
+                    '<div style="flex: 1; background: #e1e5e9; height: 20px; border-radius: 10px; overflow: hidden;">' +
+                    '<div style="height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); width: ' + partnerPercent + '%; border-radius: 10px;"></div>' +
+                    '</div>' +
+                    '<span style="min-width: 60px; font-weight: bold; color: #667eea;">' + partnerPercent + '%</span>' +
+                    '</div>' +
+                    '<div style="margin-top: 5px; font-size: 0.9em; color: #666;">' +
+                    '협업적: ' + stats.partner + '명 | 도구적: ' + stats.tool + '명' +
+                    '</div>';
+                questionStatsContainer.appendChild(questionDiv);
+            });
+        }
+
+        // 페이지 로드 시 대시보드 초기화.
+        document.addEventListener('DOMContentLoaded', function() { updateDashboard(); });
+    </script>
+</body>
+</html>
