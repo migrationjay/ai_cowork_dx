@@ -38,6 +38,12 @@
         .nav-tabs { display: flex; justify-content: center; margin-bottom: 30px; background: white; border-radius: 15px; padding: 5px; }
         .nav-tab { padding: 15px 30px; background: none; border: none; border-radius: 10px; cursor: pointer; font-weight: 600; transition: all 0.3s ease; }
         .nav-tab.active { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        .progress-list { display: grid; gap: 15px; }
+        .progress-item { background: #f8f9ff; border-radius: 12px; padding: 15px; }
+        .progress-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; color: #333; }
+        .progress-track { background: #e1e5e9; height: 14px; border-radius: 7px; overflow: hidden; }
+        .progress-track span { display: block; height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); }
+        .progress-note { color: #666; font-size: 0.9em; margin-top: 8px; }
         @media (max-width: 768px) {
             .container { padding: 10px; }
             .header h1 { font-size: 2em; }
@@ -217,34 +223,105 @@
                 
                 <div class="stats-grid">
                     <div class="stat-card">
-                        <div class="stat-number" id="total-responses">0</div>
-                        <div class="stat-label">총 응답자 수</div>
+                        <div class="stat-number" id="phase-count">0</div>
+                        <div class="stat-label">교육 차수 수</div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-number" id="partner-percentage">0%</div>
-                        <div class="stat-label">협업적 관점</div>
+                        <div class="stat-number" id="avg-phase-progress">0%</div>
+                        <div class="stat-label">평균 교육 진행률</div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-number" id="tool-percentage">0%</div>
-                        <div class="stat-label">도구적 관점</div>
+                        <div class="stat-number" id="team-count">0</div>
+                        <div class="stat-label">참여 팀 수</div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-number" id="avg-score">0%</div>
-                        <div class="stat-label">평균 점수</div>
+                        <div class="stat-number" id="avg-team-progress">0%</div>
+                        <div class="stat-label">평균 팀 진척률</div>
                     </div>
                 </div>
 
                 <div style="margin-top: 30px;">
-                    <h3 style="color: #333; margin-bottom: 20px;">문항별 응답 현황</h3>
-                    <div id="question-stats"></div>
+                    <h3 style="color: #333; margin-bottom: 20px;">교육 차수 진행 현황</h3>
+                    <div id="phase-stats" class="progress-list"></div>
+                </div>
+
+                <div style="margin-top: 30px;">
+                    <h3 style="color: #333; margin-bottom: 20px;">팀별 프로젝트 진척률</h3>
+                    <div id="team-stats" class="progress-list"></div>
                 </div>
             </div>
         </div>
     </div>
 
     <script>
-        // 로컬 데이터 저장소.
-        var responses = JSON.parse(localStorage.getItem('assessmentResponses') || '[]');
+        // 교육 진행 현황 데이터 (로컬 저장 + 시드 데이터 지원).
+        var progressData = null;
+        var PROGRESS_STORAGE_KEY = 'progressData';
+        var DEFAULT_PROGRESS_DATA = {
+            updatedAt: null,
+            phases: [
+                { name: '1차시: AI 활용 기초', progress: 85, summary: '프롬프트 엔지니어링 실습 완료' },
+                { name: '2차시: 협업 워크숍', progress: 60, summary: '팀별 사례 공유 진행 중' },
+                { name: '3차시: 프로젝트 스프린트', progress: 40, summary: '아이디어 검증 단계' }
+            ],
+            teams: [
+                { name: '팀 알파', progress: 75, milestone: '사용자 피드백 반영 중' },
+                { name: '팀 베타', progress: 55, milestone: '데이터 정제 작업' },
+                { name: '팀 감마', progress: 35, milestone: '프로토타입 기획' }
+            ]
+        };
+
+        function isValidProgressData(data) {
+            if (!data || typeof data !== 'object') return false;
+            if (!Array.isArray(data.phases) || !Array.isArray(data.teams)) return false;
+            return true;
+        }
+
+        function getStoredProgressData() {
+            if (typeof window === 'undefined' || !window.localStorage) return null;
+
+            try {
+                var stored = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+                if (!stored) return null;
+
+                var parsed = JSON.parse(stored);
+                return isValidProgressData(parsed) ? parsed : null;
+            } catch (error) {
+                console.warn('로컬 저장소 접근 오류 또는 파싱 실패:', error);
+                try {
+                    window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
+                } catch (cleanupError) {
+                    console.warn('로컬 저장소 정리 실패:', cleanupError);
+                }
+                return null;
+            }
+        }
+
+        function persistProgressData(data) {
+            if (typeof window === 'undefined' || !window.localStorage) return;
+            try {
+                window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(data));
+            } catch (error) {
+                console.warn('로컬 저장소 저장 실패:', error);
+            }
+        }
+
+        function loadProgressData() {
+            if (!progressData) {
+                progressData = getStoredProgressData();
+            }
+
+            if (!isValidProgressData(progressData)) {
+                progressData = {
+                    updatedAt: new Date().toISOString(),
+                    phases: DEFAULT_PROGRESS_DATA.phases.map(function(phase) { return Object.assign({}, phase); }),
+                    teams: DEFAULT_PROGRESS_DATA.teams.map(function(team) { return Object.assign({}, team); })
+                };
+                persistProgressData(progressData);
+            }
+
+            return progressData;
+        }
 
         // Netlify 폼 비동기 전송 유틸.
         function postToNetlify(formEl) {
@@ -334,11 +411,6 @@
             const hiddenForm = document.querySelector('form[name="ai-assessment"]');
             postToNetlify(hiddenForm).catch(function(err){ console.error('Netlify 제출 오류:', err); });
 
-            // 로컬 백업.
-            const result = { timestamp: new Date().toISOString(), answers: answers, partnerScore: partnerScore, totalScore: totalScore };
-            responses.push(result);
-            localStorage.setItem('assessmentResponses', JSON.stringify(responses));
-
             // 결과 표시.
             showResult(totalScore);
         }
@@ -426,58 +498,70 @@
 
         // 대시보드 업데이트.
         function updateDashboard() {
-            const totalResponses = responses.length;
-            if (totalResponses === 0) {
-                document.getElementById('total-responses').textContent = '0';
-                document.getElementById('partner-percentage').textContent = '0%';
-                document.getElementById('tool-percentage').textContent = '0%';
-                document.getElementById('avg-score').textContent = '0%';
-                document.getElementById('question-stats').innerHTML = '<p style="text-align: center; color: #666;">아직 진단 데이터가 없습니다.</p>';
-                return;
-            }
-            const partnerCount = responses.filter(function(r) { return r.totalScore >= 50; }).length;
-            const partnerPercentage = Math.round((partnerCount / totalResponses) * 100);
-            const avgScore = Math.round(responses.reduce(function(sum, r) { return sum + r.totalScore; }, 0) / totalResponses);
-            document.getElementById('total-responses').textContent = totalResponses;
-            document.getElementById('partner-percentage').textContent = partnerPercentage + '%';
-            document.getElementById('tool-percentage').textContent = (100 - partnerPercentage) + '%';
-            document.getElementById('avg-score').textContent = avgScore + '%';
+            const data = loadProgressData();
+            const phases = Array.isArray(data.phases) ? data.phases : [];
+            const teams = Array.isArray(data.teams) ? data.teams : [];
 
-            const questionStats = {};
-            for (let i = 1; i <= 7; i++) { questionStats['q' + i] = { tool: 0, partner: 0 }; }
-            responses.forEach(function(response) {
-                Object.keys(response.answers).forEach(function(question) {
-                    const answer = response.answers[question];
-                    if (questionStats[question] && (answer === 'tool' || answer === 'partner')) {
-                        questionStats[question][answer]++;
-                    }
+            const phaseCount = phases.length;
+            const teamCount = teams.length;
+            const avgPhaseProgress = phaseCount > 0 ? Math.round(phases.reduce(function(sum, phase) {
+                return sum + (Number(phase.progress) || 0);
+            }, 0) / phaseCount) : 0;
+            const avgTeamProgress = teamCount > 0 ? Math.round(teams.reduce(function(sum, team) {
+                return sum + (Number(team.progress) || 0);
+            }, 0) / teamCount) : 0;
+
+            document.getElementById('phase-count').textContent = phaseCount;
+            document.getElementById('avg-phase-progress').textContent = avgPhaseProgress + '%';
+            document.getElementById('team-count').textContent = teamCount;
+            document.getElementById('avg-team-progress').textContent = avgTeamProgress + '%';
+
+            const phaseContainer = document.getElementById('phase-stats');
+            phaseContainer.innerHTML = '';
+            if (phaseCount === 0) {
+                phaseContainer.innerHTML = '<p style="text-align: center; color: #666;">등록된 교육 차수가 없습니다.</p>';
+            } else {
+                phases.forEach(function(phase) {
+                    const progress = Math.max(0, Math.min(100, Number(phase.progress) || 0));
+                    const item = document.createElement('div');
+                    item.className = 'progress-item';
+                    item.innerHTML =
+                        '<div class="progress-meta">' +
+                        '<strong>' + phase.name + '</strong>' +
+                        '<span>' + progress + '%</span>' +
+                        '</div>' +
+                        '<div class="progress-track"><span style="width: ' + progress + '%;"></span></div>' +
+                        (phase.summary ? '<div class="progress-note">' + phase.summary + '</div>' : '');
+                    phaseContainer.appendChild(item);
                 });
-            });
+            }
 
-            const questionStatsContainer = document.getElementById('question-stats');
-            questionStatsContainer.innerHTML = '';
-            Object.keys(questionStats).forEach(function(question, index) {
-                const stats = questionStats[question];
-                const total = stats.tool + stats.partner;
-                const partnerPercent = total > 0 ? Math.round((stats.partner / total) * 100) : 0;
-                const questionDiv = document.createElement('div');
-                questionDiv.style.cssText = 'margin-bottom: 20px; padding: 15px; background: #f8f9ff; border-radius: 10px;';
-                questionDiv.innerHTML = '<h4 style="margin-bottom: 10px; color: #333;">문항 ' + (index + 1) + '</h4>' +
-                    '<div style="display: flex; align-items: center; gap: 15px;">' +
-                    '<div style="flex: 1; background: #e1e5e9; height: 20px; border-radius: 10px; overflow: hidden;">' +
-                    '<div style="height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); width: ' + partnerPercent + '%; border-radius: 10px;"></div>' +
-                    '</div>' +
-                    '<span style="min-width: 60px; font-weight: bold; color: #667eea;">' + partnerPercent + '%</span>' +
-                    '</div>' +
-                    '<div style="margin-top: 5px; font-size: 0.9em; color: #666;">' +
-                    '협업적: ' + stats.partner + '명 | 도구적: ' + stats.tool + '명' +
-                    '</div>';
-                questionStatsContainer.appendChild(questionDiv);
-            });
+            const teamContainer = document.getElementById('team-stats');
+            teamContainer.innerHTML = '';
+            if (teamCount === 0) {
+                teamContainer.innerHTML = '<p style="text-align: center; color: #666;">등록된 팀이 없습니다.</p>';
+            } else {
+                teams.forEach(function(team) {
+                    const progress = Math.max(0, Math.min(100, Number(team.progress) || 0));
+                    const item = document.createElement('div');
+                    item.className = 'progress-item';
+                    item.innerHTML =
+                        '<div class="progress-meta">' +
+                        '<strong>' + team.name + '</strong>' +
+                        '<span>' + progress + '%</span>' +
+                        '</div>' +
+                        '<div class="progress-track"><span style="width: ' + progress + '%;"></span></div>' +
+                        (team.milestone ? '<div class="progress-note">' + team.milestone + '</div>' : '');
+                    teamContainer.appendChild(item);
+                });
+            }
         }
 
         // 페이지 로드 시 대시보드 초기화.
-        document.addEventListener('DOMContentLoaded', function() { updateDashboard(); });
+        document.addEventListener('DOMContentLoaded', function() {
+            loadProgressData();
+            updateDashboard();
+        });
     </script>
 </body>
 </html>
